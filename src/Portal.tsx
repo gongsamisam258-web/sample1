@@ -22,6 +22,20 @@ type Dashboard = {
 
 const money = (value: number) => `${Number(value || 0).toLocaleString("ko-KR")}원`;
 
+const authModes = [
+  { id: "login", label: "로그인" },
+  { id: "signup", label: "회원가입" },
+  { id: "admin", label: "최초 관리자 등록" },
+] as const;
+
+const adminSections = [
+  { id: "bookings", label: "예약", heading: "예약 목록" },
+  { id: "members", label: "회원", heading: "회원 목록" },
+  { id: "rooms", label: "객실", heading: "객실 정보" },
+  { id: "rules", label: "일정 조건", heading: "일정 조건" },
+  { id: "content", label: "이미지", heading: "이미지 설정" },
+] as const;
+
 export default function Portal({ brandName }: { brandName: string }) {
   const [view, setView] = useState<View>("closed");
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -172,21 +186,23 @@ export default function Portal({ brandName }: { brandName: string }) {
   return (
     <div className="portal-layer" role="dialog" aria-modal="true" aria-label="회원 및 관리자 메뉴">
       <button className="portal-backdrop" onClick={close} aria-label="닫기" />
-      <div className={`portal-panel ${view === "admin" ? "wide" : ""}`}>
+      <div className={`portal-panel ${view === "admin" ? "wide" : view === "auth" ? "auth-panel" : ""}`}>
         <div className="portal-top">
           <div>
             <small lang="en">{brandName}</small>
-            <h2>{view === "auth" ? "MEMBER ACCESS" : view === "admin" ? "MANAGEMENT" : "MY STAY"}</h2>
+            <h2 lang={view === "admin" ? undefined : "en"}>{view === "auth" ? "MEMBER ACCESS" : view === "admin" ? "관리자 페이지" : "MY STAY"}</h2>
           </div>
           <button className="portal-close" onClick={close} aria-label="닫기">×</button>
         </div>
 
         {view === "auth" && (
           <div className="auth-wrap">
-            <div className="auth-tabs">
-              <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>로그인</button>
-              <button className={authMode === "signup" ? "active" : ""} onClick={() => setAuthMode("signup")}>회원가입</button>
-              <button className={authMode === "admin" ? "active" : ""} onClick={() => setAuthMode("admin")}>최초 관리자 등록</button>
+            <div className="auth-tabs" role="group" aria-label="회원 인증 메뉴">
+              {authModes.map(({ id, label }) => (
+                <button key={id} className={authMode === id ? "active" : ""} aria-pressed={authMode === id} onClick={() => setAuthMode(id)}>
+                  {label}
+                </button>
+              ))}
             </div>
             <form className="portal-form" onSubmit={authenticate}>
               {authMode === "signup" && (
@@ -238,25 +254,46 @@ export default function Portal({ brandName }: { brandName: string }) {
 
         {view === "admin" && dashboard && (
           <div className="admin-wrap">
+            <h3 className="mt-6 text-lg font-semibold">통계 요약</h3>
             <div className="admin-summary">
               <div><span>MEMBERS</span><strong>{dashboard.profiles.length}</strong></div>
               <div><span>BOOKINGS</span><strong>{dashboard.bookings.length}</strong></div>
               <div><span>REVENUE · DEMO</span><strong>{money(dashboard.bookings.filter((item) => item.status !== "cancelled").reduce((sum, item) => sum + item.total, 0))}</strong></div>
             </div>
-            <nav className="admin-tabs">
-              {["bookings", "members", "rooms", "rules", "content"].map((item) => (
-                <button className={tab === item ? "active" : ""} key={item} onClick={() => setTab(item)}>
-                  {{ bookings: "예약", members: "회원", rooms: "객실", rules: "일정 조건", content: "이미지" }[item]}
+            <nav className="admin-tabs" aria-label="관리자 메뉴">
+              {adminSections.map(({ id, label }) => (
+                <button className={tab === id ? "active" : ""} key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+                  {label}
                 </button>
               ))}
             </nav>
+            <h3 className="mb-3 text-lg font-semibold">{adminSections.find((section) => section.id === tab)?.heading}</h3>
 
             {tab === "bookings" && <div className="admin-table">
-              {dashboard.bookings.map((item) => <div className="admin-row" key={item.id}><div><strong>{item.roomId}</strong><small>{item.checkIn} · {item.guestName}<br />{item.guestEmail}</small></div><span>{money(item.total)}</span><select value={item.status} onChange={(e) => updateBooking(item, e.target.value)}><option value="confirmed">예약확정</option><option value="checked_in">체크인</option><option value="completed">완료</option><option value="cancelled">취소</option></select></div>)}
+              {dashboard.bookings.map((item) => (
+                <div className="admin-row" key={item.id}>
+                  <div>
+                    <strong>{item.roomId}</strong>
+                    <small>{item.checkIn} · {item.guestName}<br />{item.guestEmail}</small>
+                  </div>
+                  <div>
+                    <span>{money(item.total)}</span>
+                    {(item.paymentStatus === "demo_paid" || item.paymentStatus === "demo_refunded") && (
+                      <span className="self-start rounded-full bg-[#ebe5d9] px-2.5 py-0.5 text-xs font-medium text-[#5c492e]">
+                        {item.paymentStatus === "demo_refunded" ? "데모 환불" : "데모 결제"}
+                      </span>
+                    )}
+                  </div>
+                  <select aria-label={`${item.roomId} ${item.checkIn} 예약 상태`} value={item.status} onChange={(e) => updateBooking(item, e.target.value)}>
+                    <option value="confirmed">예약확정</option><option value="checked_in">체크인</option><option value="completed">완료</option><option value="cancelled">취소</option>
+                  </select>
+                </div>
+              ))}
+              {!dashboard.bookings.length && <p className="px-1 py-4">아직 예약이 없습니다.</p>}
             </div>}
 
             {tab === "members" && <div className="admin-table">
-              {dashboard.profiles.map((item) => <div className="admin-row" key={item.id}><div><strong>{item.name}</strong><small>{item.email}</small></div><select value={item.role} onChange={(e) => updateProfile(item, { role: e.target.value as Profile["role"] })}><option value="member">회원</option><option value="admin">관리자</option></select><select value={item.status} onChange={(e) => updateProfile(item, { status: e.target.value as Profile["status"] })}><option value="active">정상</option><option value="blocked">정지</option></select></div>)}
+              {dashboard.profiles.map((item) => <div className="admin-row" key={item.id}><div><strong>{item.name}</strong><small>{item.email}</small></div><select aria-label={`${item.name} 회원 권한`} value={item.role} onChange={(e) => updateProfile(item, { role: e.target.value as Profile["role"] })}><option value="member">회원</option><option value="admin">관리자</option></select><select aria-label={`${item.name} 회원 상태`} value={item.status} onChange={(e) => updateProfile(item, { status: e.target.value as Profile["status"] })}><option value="active">정상</option><option value="blocked">정지</option></select></div>)}
             </div>}
 
             {tab === "rooms" && <div className="admin-editor">

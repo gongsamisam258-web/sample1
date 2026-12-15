@@ -179,7 +179,7 @@ export default function App() {
       <main>
         <section className="hero" id="home" style={content.heroImage ? { backgroundImage: `url("${content.heroImage}")` } : undefined}>
           <div className="hero-copy">
-            <p className="eyebrow">A PRIVATE ADDRESS BY THE EAST SEA</p>
+            <p className="eyebrow" lang="en">A PRIVATE ADDRESS BY THE EAST SEA</p>
             <h1>
               머무는 순간,
               <br />
@@ -189,7 +189,7 @@ export default function App() {
             <p className="hero-desc">
               강원 고성의 고요한 해안, 오직 일곱 개의 객실로 완성한 프라이빗 스테이.
             </p>
-            <a className="text-link" href="#rooms">
+            <a className="text-link" href="#rooms" lang="en">
               <span>EXPLORE THE STAY</span>
               <Arrow />
             </a>
